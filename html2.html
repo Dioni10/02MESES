@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Tulipanes Frondosos • 2 Meses</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100dvh;
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      background: radial-gradient(circle at 50% 56%, #132c28 0%, #071614 58%, #020707 100%);
+      color: #fff6fa;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .capa-palabras {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .palabra-flotante {
+      position: absolute;
+      white-space: nowrap;
+      font-family: "Playfair Display", serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: clamp(1.15rem, 4.6vw, 1.62rem);
+      color: #ffe8f2;
+      background: rgba(10, 28, 25, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 185, 215, 0.52);
+      padding: 6px 18px;
+      border-radius: 999px;
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.5),
+        0 0 18px rgba(255, 145, 190, 0.28);
+      transform: translate(-50%, -50%) scale(0.75);
+      opacity: 0;
+      animation: subirPalabra 1.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .palabra-flotante.especial {
+      color: #fff3b8;
+      border-color: rgba(255, 226, 125, 0.72);
+      box-shadow:
+        0 12px 32px rgba(0, 0, 0, 0.55),
+        0 0 24px rgba(255, 215, 110, 0.42);
+    }
+
+    @keyframes subirPalabra {
+      0% { opacity: 0; transform: translate(-50%, -26%) scale(0.75); }
+      22% { opacity: 1; transform: translate(-50%, -56%) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -152%) scale(0.96); }
+    }
+
+    .interfaz {
+      position: relative;
+      z-index: 3;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(16px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+      pointer-events: none;
+    }
+
+    .barra-arriba {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .contador-caja {
+      background: rgba(10, 28, 25, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 195, 220, 0.36);
+      border-radius: 20px;
+      padding: 8px 18px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+      transition: transform 0.2s ease;
+    }
+
+    .contador-caja.pulso {
+      transform: scale(1.08);
+    }
+
+    .contador-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.3px;
+      color: #ffb8d6;
+    }
+
+    .contador-numero {
+      font-family: "Playfair Display", serif;
+      font-size: 1.52rem;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+
+    .acciones-derecha {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .btn-magia {
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 0.16s ease, filter 0.16s ease;
+      border: 1px solid rgba(255, 232, 150, 0.5);
+      color: #fff7d6;
+      background: rgba(18, 52, 46, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .btn-magia:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div class="capa-palabras" id="capa-palabras"></div>
+  <audio id="cancion" src="cancion.mp3" loop preload="auto"></audio>
+
+  <div class="interfaz">
+    <div class="barra-arriba">
+      <div class="contador-caja" id="contador-caja">
+        <div class="contador-label">Toques</div>
+        <div class="contador-numero" id="contador-numero">0</div>
+      </div>
+      <div class="acciones-derecha">
+        <button class="btn-magia" id="btn-magia" type="button">✨ Magia</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const cancion = document.getElementById("cancion");
+    const capaPalabras = document.getElementById("capa-palabras");
+    const contadorEl = document.getElementById("contador-numero");
+    const contadorCaja = document.getElementById("contador-caja");
+    const btnMagia = document.getElementById("btn-magia");
+
+    const tiempoGuardado = parseFloat(sessionStorage.getItem("tiempoMusica") || "0");
+    const musicaActiva = sessionStorage.getItem("musicaActiva") === "true";
+
+    function iniciarMusicaGuardada() {
+      if (!Number.isNaN(tiempoGuardado) && tiempoGuardado > 0 && cancion.duration) {
+        cancion.currentTime = tiempoGuardado % cancion.duration;
+      }
+      if (musicaActiva && cancion.paused) {
+        cancion.play().catch(() => {});
+      }
+    }
+
+    cancion.addEventListener("loadedmetadata", iniciarMusicaGuardada, { once: true });
+    if (cancion.readyState >= 1) {
+      iniciarMusicaGuardada();
+    }
+
+    let audioCtx = null;
+    function obtenerAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function tocarCampanita(frecuencia, duracion = 0.44, volumen = 0.085, delay = 0) {
+      try {
+        const ctxA = obtenerAudioCtx();
+        if (!ctxA || ctxA.state !== "running") return;
+        const inicio = ctxA.currentTime + delay;
+
+        const osc1 = ctxA.createOscillator();
+        const gain1 = ctxA.createGain();
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(frecuencia, inicio);
+
+        gain1.gain.setValueAtTime(0.0001, inicio);
+        gain1.gain.linearRampToValueAtTime(volumen, inicio + 0.015);
+        gain1.gain.exponentialRampToValueAtTime(0.0001, inicio + duracion);
+
+        osc1.connect(gain1);
+        gain1.connect(ctxA.destination);
+        osc1.start(inicio);
+        osc1.stop(inicio + duracion + 0.02);
+
+        const osc2 = ctxA.createOscillator();
+        const gain2 = ctxA.createGain();
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(frecuencia * 2, inicio);
+
+        gain2.gain.setValueAtTime(0.0001, inicio);
+        gain2.gain.linearRampToValueAtTime(volumen * 0.36, inicio + 0.012);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, inicio + duracion * 0.65);
+
+        osc2.connect(gain2);
+        gain2.connect(ctxA.destination);
+        osc2.start(inicio);
+        osc2.stop(inicio + duracion * 0.7 + 0.02);
+      } catch (_) {}
+    }
+
+    // 1. Campanita mágica suave al tocar la pantalla
+    const notasToque = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+    let idxNotaToque = 0;
+    function sonidoToque(tocoFlor = false) {
+      const base = notasToque[idxNotaToque % notasToque.length];
+      idxNotaToque += 1;
+      tocarCampanita(tocoFlor ? base * 1.25 : base, 0.45, tocoFlor ? 0.095 : 0.078, 0);
+      if (tocoFlor) {
+        tocarCampanita(base * 1.5, 0.38, 0.042, 0.05);
+      }
+    }
+
+    // 2. Arpegio mágico de campanas al pulsar el botón Magia
+    function sonidoMagia() {
+      const arpegio = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98];
+      arpegio.forEach((frec, i) => {
+        tocarCampanita(frec, 0.56, 0.08, i * 0.065);
+      });
+    }
+
+    // 3. Campanita suave al despertar cada tulipán al entrar
+    let ultimoSonidoApertura = 0;
+    const escalaApertura = [440, 493.88, 587.33, 659.25, 783.99, 880];
+    function sonidoFlorDespierta(indice = 0) {
+      const ahoraMs = performance.now();
+      if (ahoraMs - ultimoSonidoApertura < 110) return;
+      ultimoSonidoApertura = ahoraMs;
+      tocarCampanita(escalaApertura[indice % escalaApertura.length], 0.48, 0.05, 0);
+    }
+
+    // 4. Acorde mágico especial cada 10 toques
+    function chimeEspecial() {
+      [587.33, 739.99, 880, 1174.66].forEach((frec, i) => {
+        tocarCampanita(frec, 0.65, 0.1, i * 0.075);
+      });
+    }
+
+    const palabras = [
+      "amor",
+      "mi vida",
+      "te amo",
+      "dormilona",
+      "liz",
+      "morenita",
+      "toffi",
+      "mi niña bonita",
+      "preciosa",
+      "mi lugar favorito",
+      "dos meses juntos",
+      "me encantas",
+      "siempre tú",
+      "corazón"
+    ];
+
+    const frasesHito = [
+      "dos meses contigo ✨",
+      "mi lugar favorito en el mundo",
+      "cada toque es para ti",
+      "por muchos meses más juntos"
+    ];
+
+    let indicePalabra = 0;
+    let indiceHito = 0;
+    let toques = 0;
+    let tiempoInicioEscena = performance.now();
+
+    const canvas = document.getElementById("bg");
+    const ctx = canvas.getContext("2d");
+
+    let polvoEstelar = [];
+    let motasMagicas = [];
+    let luciernagasActivas = [];
+    let estrellasFugaces = [];
+    let pastoFondo = [];
+    let pastoFrente = [];
+    let hojasRacimo = [];
+    let tallosTulipanes = [];
+    let rastroLuz = [];
+    let meta = { cx: 0, baseY: 0, esc: 1 };
+    let punteroActual = { x: null, y: null, activo: false, ultimoRastro: 0 };
+
+    function crearEscenaFrondosa() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w * 0.5;
+      const baseY = h * 0.84;
+      const esc = Math.max(1.22, Math.min(w / 370, h / 350, 1.88));
+      meta = { cx, baseY, esc };
+
+      polvoEstelar = Array.from({ length: 190 }, (_, i) => ({
+        x: Math.random() * w,
+        y: Math.random() * h * 0.94,
+        r: Math.random() * 1.2 + 0.3,
+        fase: i * 0.65
+      }));
+
+      motasMagicas = Array.from({ length: 48 }, (_, i) => ({
+        baseX: cx + (Math.random() - 0.5) * 280 * esc,
+        baseY: baseY - (55 + Math.random() * 210) * esc,
+        r: Math.random() * 2.4 + 1.0,
+        fase: i * 0.85,
+        color: i % 4 === 0 ? "#ffe57f" : i % 4 === 1 ? "#ff80ab" : i % 4 === 2 ? "#64ffda" : "#ffd180"
+      }));
+
+      luciernagasActivas = Array.from({ length: 12 }, (_, i) => ({
+        x: cx + (Math.random() - 0.5) * 260 * esc,
+        y: baseY - (40 + Math.random() * 220) * esc,
+        vx: 0,
+        vy: 0,
+        r: Math.random() * 2.4 + 1.6,
+        fase: i * 0.9,
+        color: i % 3 === 0 ? "#ffe57f" : i % 3 === 1 ? "#ff9ec4" : "#80ffea"
+      }));
+
+      pastoFondo = [
+        { dx: -182, dy: 4,  alto: 176, curvo: -42, ancho: 8.5, cClaro: "#57c25d", cOscuro: "#09211a", fase: 0.2 },
+        { dx: -154, dy: 12, alto: 132, curvo: -28, ancho: 7.5, cClaro: "#6cd46a", cOscuro: "#0c2b22", fase: 0.9 },
+        { dx: -124, dy: 22, alto: 88,  curvo: -18, ancho: 6.5, cClaro: "#7ee075", cOscuro: "#103629", fase: 1.6 },
+        { dx: -96,  dy: 28, alto: 58,  curvo: -10, ancho: 5.5, cClaro: "#8be880", cOscuro: "#133d2d", fase: 2.1 },
+        { dx: 98,   dy: 28, alto: 62,  curvo: 11,  ancho: 5.5, cClaro: "#8be880", cOscuro: "#133d2d", fase: 0.5 },
+        { dx: 126,  dy: 22, alto: 94,  curvo: 19,  ancho: 6.5, cClaro: "#7ee075", cOscuro: "#103629", fase: 0.8 },
+        { dx: 156,  dy: 12, alto: 136, curvo: 29,  ancho: 7.5, cClaro: "#6cd46a", cOscuro: "#0c2b22", fase: 1.5 },
+        { dx: 184,  dy: 4,  alto: 170, curvo: 40,  ancho: 8.5, cClaro: "#57c25d", cOscuro: "#09211a", fase: 2.6 }
+      ];
+
+      pastoFrente = [
+        { dx: -94, dy: 44, alto: 44, curvo: -14, ancho: 5.5, cClaro: "#84e874", cOscuro: "#0e2e20", fase: 0.4 },
+        { dx: -72, dy: 47, alto: 36, curvo: -6,  ancho: 5,   cClaro: "#96f084", cOscuro: "#123827", fase: 1.1 },
+        { dx: -50, dy: 49, alto: 40, curvo: 6,   ancho: 5,   cClaro: "#84e874", cOscuro: "#0e2e20", fase: 1.8 },
+        { dx: -26, dy: 51, alto: 32, curvo: -4,  ancho: 4.5, cClaro: "#96f084", cOscuro: "#123827", fase: 2.3 },
+        { dx: 0,   dy: 52, alto: 28, curvo: 2,   ancho: 4.5, cClaro: "#9ef58e", cOscuro: "#14402c", fase: 1.6 },
+        { dx: 26,  dy: 51, alto: 34, curvo: 5,   ancho: 4.5, cClaro: "#96f084", cOscuro: "#123827", fase: 0.7 },
+        { dx: 52,  dy: 49, alto: 42, curvo: -6,  ancho: 5,   cClaro: "#84e874", cOscuro: "#0e2e20", fase: 1.4 },
+        { dx: 76,  dy: 46, alto: 46, curvo: 12,  ancho: 5.5, cClaro: "#84e874", cOscuro: "#0e2e20", fase: 2.1 }
+      ];
+
+      hojasRacimo = [
+        { dx: -86, dy: 24, ang: -1.20, rx: 22, ry: 12,   capa: 0, fase: 0.2 },
+        { dx: -70, dy: 12, ang: -0.98, rx: 23, ry: 12.5, capa: 0, fase: 0.5 },
+        { dx: -56, dy: 28, ang: -0.82, rx: 22, ry: 12,   capa: 1, fase: 0.8 },
+        { dx: -42, dy: 8,  ang: -0.60, rx: 24, ry: 13,   capa: 0, fase: 1.1 },
+        { dx: -30, dy: 22, ang: -0.42, rx: 22, ry: 12,   capa: 1, fase: 1.4 },
+        { dx: -16, dy: 32, ang: -0.22, rx: 20, ry: 11,   capa: 1, fase: 1.7 },
+        { dx: 0,   dy: 26, ang: 0.04,  rx: 21, ry: 11.5, capa: 1, fase: 1.9 },
+        { dx: 16,  dy: 32, ang: 0.24,  rx: 20, ry: 11,   capa: 1, fase: 2.1 },
+        { dx: 30,  dy: 20, ang: 0.44,  rx: 22, ry: 12,   capa: 1, fase: 2.3 },
+        { dx: 44,  dy: 8,  ang: 0.64,  rx: 24, ry: 13,   capa: 0, fase: 2.5 },
+        { dx: 58,  dy: 26, ang: 0.84,  rx: 22, ry: 12,   capa: 1, fase: 2.7 },
+        { dx: 72,  dy: 14, ang: 1.04,  rx: 23, ry: 12.5, capa: 0, fase: 0.4 },
+        { dx: 88,  dy: 24, ang: 1.22,  rx: 22, ry: 12,   capa: 0, fase: 0.7 }
+      ];
+
+      const configuracionTulipanes = [
+        {
+          id: "ext-izq",
+          topDx: -102,
+          topDy: -104,
+          baseDx: -18,
+          rot: -0.24,
+          escala: 0.94,
+          capa: 0,
+          cClaro: "#ffadc9",
+          cMedio: "#e84d84",
+          cOscuro: "#87123f",
+          centroLuz: "#ffdae8",
+          halo: "rgba(255, 115, 170, 0.28)",
+          hojasTallo: [
+            { t: 0.36, lado: -1, largo: 30, ancho: 10.5 },
+            { t: 0.62, lado: 1,  largo: 28, ancho: 10 }
+          ],
+          fase: 0.2,
+          retrasoEntrada: 0.12
+        },
+        {
+          id: "medio-izq",
+          topDx: -54,
+          topDy: -146,
+          baseDx: -8,
+          rot: -0.12,
+          escala: 1.04,
+          capa: 1,
+          cClaro: "#ff9ec4",
+          cMedio: "#eb5288",
+          cOscuro: "#941646",
+          centroLuz: "#ffd6e6",
+          halo: "rgba(255, 115, 170, 0.32)",
+          hojasTallo: [
+            { t: 0.32, lado: -1, largo: 35, ancho: 11.5 },
+            { t: 0.54, lado: 1,  largo: 36, ancho: 11.5 },
+            { t: 0.75, lado: -1, largo: 26, ancho: 9.5 }
+          ],
+          fase: 0.9,
+          retrasoEntrada: 0.24
+        },
+        {
+          id: "alto-izq",
+          topDx: -20,
+          topDy: -186,
+          baseDx: -3,
+          rot: -0.05,
+          escala: 1.12,
+          capa: 1,
+          cClaro: "#ffc2da",
+          cMedio: "#f25c92",
+          cOscuro: "#9c194b",
+          centroLuz: "#ffe8f1",
+          halo: "rgba(255, 135, 185, 0.36)",
+          hojasTallo: [
+            { t: 0.28, lado: 1,  largo: 38, ancho: 12 },
+            { t: 0.50, lado: -1, largo: 40, ancho: 12.5 },
+            { t: 0.72, lado: 1,  largo: 30, ancho: 10.5 }
+          ],
+          fase: 1.5,
+          retrasoEntrada: 0.36
+        },
+        {
+          id: "alto-der",
+          topDx: 24,
+          topDy: -178,
+          baseDx: 3,
+          rot: 0.06,
+          escala: 1.1,
+          capa: 1,
+          cClaro: "#ffb5d2",
+          cMedio: "#ef568d",
+          cOscuro: "#961748",
+          centroLuz: "#ffe2ee",
+          halo: "rgba(255, 130, 180, 0.35)",
+          hojasTallo: [
+            { t: 0.30, lado: -1, largo: 36, ancho: 12 },
+            { t: 0.52, lado: 1,  largo: 38, ancho: 12 },
+            { t: 0.74, lado: -1, largo: 28, ancho: 10 }
+          ],
+          fase: 2.1,
+          retrasoEntrada: 0.44
+        },
+        {
+          id: "medio-der",
+          topDx: 58,
+          topDy: -142,
+          baseDx: 8,
+          rot: 0.13,
+          escala: 1.03,
+          capa: 1,
+          cClaro: "#ffa8c9",
+          cMedio: "#ed558b",
+          cOscuro: "#911645",
+          centroLuz: "#ffdce9",
+          halo: "rgba(255, 115, 170, 0.32)",
+          hojasTallo: [
+            { t: 0.34, lado: 1,  largo: 34, ancho: 11.5 },
+            { t: 0.56, lado: -1, largo: 35, ancho: 11.5 },
+            { t: 0.76, lado: 1,  largo: 26, ancho: 9.5 }
+          ],
+          fase: 2.7,
+          retrasoEntrada: 0.54
+        },
+        {
+          id: "ext-der",
+          topDx: 104,
+          topDy: -102,
+          baseDx: 18,
+          rot: 0.24,
+          escala: 0.95,
+          capa: 0,
+          cClaro: "#ffb5d0",
+          cMedio: "#e84e85",
+          cOscuro: "#87123f",
+          centroLuz: "#ffdeea",
+          halo: "rgba(255, 115, 170, 0.28)",
+          hojasTallo: [
+            { t: 0.38, lado: 1,  largo: 30, ancho: 10.5 },
+            { t: 0.64, lado: -1, largo: 28, ancho: 10 }
+          ],
+          fase: 3.3,
+          retrasoEntrada: 0.64
+        }
+      ];
+
+      tallosTulipanes = configuracionTulipanes.map((tl, idx) => ({
+        ...tl,
+        indiceFlor: idx,
+        x: cx + tl.topDx * esc,
+        y: baseY + tl.topDy * esc,
+        escalaReal: tl.escala * esc,
+        rebote: 0,
+        chispasBienvenidaEnviadas: false
+      }));
+    }
+
+    function ajustarCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      crearEscenaFrondosa();
+    }
+    ajustarCanvas();
+    window.addEventListener("resize", ajustarCanvas);
+
+    const petalosToque = [];
+    const destellos = [];
+
+    function lanzarPetalosToque(x, y, cantidad, dispersion = 4.5) {
+      const colores = ["#ff9ec4", "#ffb5d2", "#ffe57f", "#64ffda", "#fff0ba"];
+      for (let i = 0; i < cantidad; i++) {
+        petalosToque.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * dispersion,
+          vy: (Math.random() - 0.9) * (dispersion * 0.8) - 0.6,
+          tam: Math.random() * 4.8 + 3.6,
+          ang: Math.random() * Math.PI * 2,
+          vAng: (Math.random() - 0.5) * 0.11,
+          vida: 1,
+          color: colores[Math.floor(Math.random() * colores.length)]
+        });
+      }
+    }
+
+    function activarCercanos(x, y, radio = 185) {
+      let golpeoFlor = false;
+      for (const tl of tallosTulipanes) {
+        if (Math.hypot(tl.x - x, tl.y - y) < radio) {
+          tl.rebote = 1;
+          golpeoFlor = true;
+        }
+      }
+      return golpeoFlor;
+    }
+
+    function crearEstrellaFugaz() {
+      if (estrellasFugaces.length >= 2) return;
+      const startX = canvas.width * (0.15 + Math.random() * 0.65);
+      const startY = canvas.height * (0.05 + Math.random() * 0.25);
+      estrellasFugaces.push({
+        x: startX,
+        y: startY,
+        vx: 5.2 + Math.random() * 2.5,
+        vy: 2.1 + Math.random() * 1.4,
+        largo: 75 + Math.random() * 45,
+        vida: 1
+      });
+    }
+
+    setInterval(() => {
+      if (Math.random() < 0.72) crearEstrellaFugaz();
+    }, 5200);
+
+    function dispararMagiaGeneral() {
+      const { esc } = meta;
+      sonidoMagia();
+      for (const tl of tallosTulipanes) {
+        tl.rebote = 1;
+        lanzarPetalosToque(tl.x, tl.y - 6 * esc, 10, 5.2);
+        destellos.push({
+          x: tl.x,
+          y: tl.y,
+          radio: 8,
+          maxRadio: 92,
+          alfa: 0.85
+        });
+      }
+      for (const lf of luciernagasActivas) {
+        lf.vx += (Math.random() - 0.5) * 4;
+        lf.vy -= 1.8 + Math.random() * 2;
+      }
+    }
+
+    function crearToque(x, y) {
+      toques += 1;
+      contadorEl.textContent = toques.toString();
+      contadorCaja.classList.add("pulso");
+      setTimeout(() => contadorCaja.classList.remove("pulso"), 200);
+
+      const esHito = toques % 10 === 0;
+      const tocoFlor = activarCercanos(x, y, 185);
+
+      destellos.push({
+        x,
+        y,
+        radio: 9,
+        maxRadio: esHito ? 132 : (tocoFlor ? 105 : 88),
+        alfa: 0.95
+      });
+
+      lanzarPetalosToque(x, y, esHito ? 36 : (tocoFlor ? 26 : 18), esHito ? 5.6 : 4.5);
+
+      if (esHito) {
+        chimeEspecial();
+      } else {
+        sonidoToque(tocoFlor);
+      }
+
+      let texto;
+      let esEspecial = false;
+      if (esHito && toques >= 10) {
+        texto = frasesHito[indiceHito % frasesHito.length];
+        indiceHito += 1;
+        esEspecial = true;
+      } else {
+        texto = palabras[indicePalabra % palabras.length];
+        indicePalabra += 1;
+      }
+
+      const span = document.createElement("span");
+      span.className = esEspecial ? "palabra-flotante especial" : "palabra-flotante";
+      span.textContent = texto;
+      span.style.left = `${x}px`;
+      span.style.top = `${y}px`;
+      capaPalabras.appendChild(span);
+
+      setTimeout(() => span.remove(), 1950);
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".acciones-derecha")) return;
+      obtenerAudioCtx();
+      if (musicaActiva && cancion.paused) cancion.play().catch(() => {});
+      punteroActual.x = e.clientX;
+      punteroActual.y = e.clientY;
+      punteroActual.activo = true;
+      crearToque(e.clientX, e.clientY);
+    });
+
+    document.addEventListener("pointermove", (e) => {
+      punteroActual.x = e.clientX;
+      punteroActual.y = e.clientY;
+      punteroActual.activo = true;
+
+      const ahora = performance.now();
+      if (ahora - punteroActual.ultimoRastro > 38) {
+        punteroActual.ultimoRastro = ahora;
+        rastroLuz.push({
+          x: e.clientX + (Math.random() - 0.5) * 8,
+          y: e.clientY + (Math.random() - 0.5) * 8,
+          r: Math.random() * 2.8 + 1.4,
+          vida: 1,
+          color: Math.random() < 0.5 ? "#ffe57f" : "#ffb5d2"
+        });
+      }
+    });
+
+    document.addEventListener("pointerup", () => {
+      punteroActual.activo = false;
+    });
+
+    function dibujarFondoYBrillo(tiempo, progresoDespertar) {
+      const { cx, baseY, esc } = meta;
+
+      const glow = ctx.createRadialGradient(
+        cx, baseY - 120 * esc, 22 * esc,
+        cx, baseY - 120 * esc, 300 * esc
+      );
+      glow.addColorStop(0, `rgba(255, 145, 195, ${0.21 * progresoDespertar})`);
+      glow.addColorStop(0.55, `rgba(64, 175, 150, ${0.1 * progresoDespertar})`);
+      glow.addColorStop(1, "rgba(7, 22, 20, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, baseY - 120 * esc, 300 * esc, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (const st of polvoEstelar) {
+        const alfa = 0.16 + (Math.sin(tiempo * 0.002 + st.fase) * 0.5 + 0.5) * 0.52;
+        ctx.save();
+        ctx.globalAlpha = alfa;
+        ctx.fillStyle = "#e2f1ee";
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (let i = estrellasFugaces.length - 1; i >= 0; i--) {
+        const ef = estrellasFugaces[i];
+        ef.x += ef.vx;
+        ef.y += ef.vy;
+        ef.vida -= 0.018;
+        if (ef.vida <= 0) {
+          estrellasFugaces.splice(i, 1);
+          continue;
+        }
+        const grad = ctx.createLinearGradient(
+          ef.x, ef.y,
+          ef.x - ef.vx * 11, ef.y - ef.vy * 11
+        );
+        grad.addColorStop(0, `rgba(255, 248, 214, ${ef.vida})`);
+        grad.addColorStop(1, "rgba(255, 248, 214, 0)");
+
+        ctx.save();
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(ef.x, ef.y);
+        ctx.lineTo(ef.x - ef.vx * 11, ef.y - ef.vy * 11);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const mm of motasMagicas) {
+        const x = mm.baseX + Math.sin(tiempo * 0.0014 + mm.fase) * 16 * esc;
+        const y = mm.baseY + Math.cos(tiempo * 0.0018 + mm.fase) * 16 * esc;
+        const alfa = (0.34 + (Math.sin(tiempo * 0.0032 + mm.fase) * 0.5 + 0.5) * 0.66) * progresoDespertar;
+
+        ctx.save();
+        ctx.globalAlpha = alfa * 0.36;
+        ctx.fillStyle = mm.color;
+        ctx.beginPath();
+        ctx.arc(x, y, mm.r * 2.5 * esc, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = alfa;
+        ctx.beginPath();
+        ctx.arc(x, y, mm.r * esc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const lf of luciernagasActivas) {
+        const objetivoX = punteroActual.x !== null
+          ? punteroActual.x + Math.cos(tiempo * 0.0016 + lf.fase) * 42 * esc
+          : cx + Math.cos(tiempo * 0.0011 + lf.fase) * 140 * esc;
+        const objetivoY = punteroActual.y !== null
+          ? punteroActual.y + Math.sin(tiempo * 0.0018 + lf.fase) * 42 * esc
+          : baseY - (95 + Math.sin(tiempo * 0.0013 + lf.fase) * 75) * esc;
+
+        const atraccion = punteroActual.activo ? 0.0022 : 0.0007;
+        lf.vx += (objetivoX - lf.x) * atraccion;
+        lf.vy += (objetivoY - lf.y) * atraccion;
+        lf.vx *= 0.94;
+        lf.vy *= 0.94;
+        lf.x += lf.vx;
+        lf.y += lf.vy;
+
+        const brillo = (0.45 + (Math.sin(tiempo * 0.004 + lf.fase) * 0.5 + 0.5) * 0.55) * progresoDespertar;
+        ctx.save();
+        ctx.globalAlpha = brillo * 0.35;
+        ctx.fillStyle = lf.color;
+        ctx.beginPath();
+        ctx.arc(lf.x, lf.y, lf.r * 3.2 * esc, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = brillo;
+        ctx.beginPath();
+        ctx.arc(lf.x, lf.y, lf.r * esc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function dibujarPasto(lista, tiempo, factorCrecimiento) {
+      const { cx, baseY, esc } = meta;
+
+      for (const b of lista) {
+        const mecer = Math.sin(tiempo * 0.0019 + b.fase) * 0.05;
+        ctx.save();
+        ctx.translate(cx + b.dx * esc, baseY + b.dy * esc);
+        ctx.rotate(mecer);
+        ctx.scale(esc, esc * factorCrecimiento);
+
+        const grad = ctx.createLinearGradient(0, 0, b.curvo, -b.alto);
+        grad.addColorStop(0, b.cOscuro);
+        grad.addColorStop(0.65, "#236b42");
+        grad.addColorStop(1, b.cClaro);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(-b.ancho * 0.5, 2);
+        ctx.quadraticCurveTo(b.curvo * 0.5, -b.alto * 0.55, b.curvo, -b.alto);
+        ctx.quadraticCurveTo(b.curvo * 0.5 + b.ancho * 0.78, -b.alto * 0.5, b.ancho * 0.5, 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(195, 255, 185, 0.25)";
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(b.curvo * 0.45, -b.alto * 0.52, b.curvo * 0.92, -b.alto * 0.9);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    function dibujarRacimoVerde(tiempo, factorCrecimiento) {
+      const { cx, baseY, esc } = meta;
+
+      const sombra = ctx.createRadialGradient(cx, baseY + 28 * esc, 12, cx, baseY + 28 * esc, 200 * esc);
+      sombra.addColorStop(0, `rgba(18, 72, 58, ${0.74 * factorCrecimiento})`);
+      sombra.addColorStop(1, "rgba(2, 7, 7, 0)");
+      ctx.fillStyle = sombra;
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY + 28 * esc, 200 * esc, 26 * esc, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (const capaOrden of [0, 1]) {
+        for (const ha of hojasRacimo) {
+          if (ha.capa !== capaOrden) continue;
+          const mecer = Math.sin(tiempo * 0.0017 + ha.fase) * 0.04;
+          ctx.save();
+          ctx.translate(cx + ha.dx * esc, baseY + ha.dy * esc);
+          ctx.rotate(ha.ang + mecer);
+          ctx.scale(esc * factorCrecimiento, esc * factorCrecimiento);
+
+          const grad = ctx.createLinearGradient(-ha.rx, -ha.ry, ha.rx, ha.ry);
+          if (capaOrden === 0) {
+            grad.addColorStop(0, "#247362");
+            grad.addColorStop(0.55, "#0d3a3c");
+            grad.addColorStop(1, "#04151a");
+          } else {
+            grad.addColorStop(0, "#38a88c");
+            grad.addColorStop(0.5, "#145757");
+            grad.addColorStop(1, "#061e24");
+          }
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, ha.rx, ha.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "rgba(155, 248, 218, 0.22)";
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(-ha.rx * 0.65, 0);
+          ctx.lineTo(ha.rx * 0.65, 0);
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(165, 250, 220, 0.36)";
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.arc(0, 0, ha.rx * 0.8, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+      }
+    }
+
+    function dibujarTalloYFlor(tl, tiempo, crecimientoFlor) {
+      const { cx, baseY, esc } = meta;
+      const brisa = Math.sin(tiempo * 0.0019 + tl.fase) * 0.045;
+      const salto = Math.sin(tl.rebote * Math.PI) * 12 * tl.escalaReal;
+      const escalaFlor = tl.escalaReal * crecimientoFlor * (1 + Math.sin(tl.rebote * Math.PI) * 0.2);
+
+      const x0 = cx + tl.baseDx * esc;
+      const y0 = baseY + 14 * esc;
+      const destinoX = cx + (tl.x - cx) * crecimientoFlor;
+      const destinoY = baseY + (tl.y - baseY) * crecimientoFlor;
+      const x2 = destinoX;
+      const y2 = destinoY - salto + 10 * escalaFlor;
+      const cxTallo = (x0 + x2) * 0.5 + Math.sin(tiempo * 0.0015 + tl.fase) * 3.5 * esc;
+      const cyTallo = (y0 + y2) * 0.5;
+
+      ctx.save();
+      const talloGrad = ctx.createLinearGradient(x0, y0, x2, y2);
+      talloGrad.addColorStop(0, "#10332b");
+      talloGrad.addColorStop(0.5, "#328258");
+      talloGrad.addColorStop(1, "#77cf80");
+
+      ctx.strokeStyle = talloGrad;
+      ctx.lineWidth = 4.4 * esc;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(cxTallo, cyTallo, x2, y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(195, 250, 195, 0.24)";
+      ctx.lineWidth = 1.1 * esc;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(cxTallo, cyTallo, x2, y2);
+      ctx.stroke();
+
+      for (const ht of tl.hojasTallo) {
+        if (crecimientoFlor < ht.t * 0.85) continue;
+        const escalaHoja = Math.min(1, (crecimientoFlor - ht.t * 0.6) * 2.5);
+        const u = ht.t;
+        const inv = 1 - u;
+        const hx = inv * inv * x0 + 2 * inv * u * cxTallo + u * u * x2;
+        const hy = inv * inv * y0 + 2 * inv * u * cyTallo + u * u * y2;
+
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(ht.lado * 0.65 + brisa);
+        ctx.scale(esc * escalaHoja, esc * escalaHoja);
+
+        const hGrad = ctx.createLinearGradient(0, 0, ht.lado * ht.largo, -ht.largo * 0.45);
+        hGrad.addColorStop(0, "#194a34");
+        hGrad.addColorStop(0.58, "#3e9458");
+        hGrad.addColorStop(1, "#84db82");
+
+        ctx.fillStyle = hGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(
+          ht.lado * ht.largo * 0.35, -ht.ancho * 1.1,
+          ht.lado * ht.largo * 0.78, -ht.ancho * 0.65,
+          ht.lado * ht.largo, -ht.largo * 0.22
+        );
+        ctx.bezierCurveTo(
+          ht.lado * ht.largo * 0.72, ht.ancho * 0.55,
+          ht.lado * ht.largo * 0.32, ht.ancho * 0.85,
+          0, 0
+        );
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(205, 255, 195, 0.32)";
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(ht.lado * ht.largo * 0.5, -ht.ancho * 0.1, ht.lado * ht.largo * 0.88, -ht.largo * 0.2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+      ctx.restore();
+
+      if (escalaFlor <= 0.04) return;
+
+      ctx.save();
+      ctx.translate(x2, destinoY - salto);
+      ctx.rotate(tl.rot + brisa);
+      ctx.scale(escalaFlor, escalaFlor);
+
+      const halo = ctx.createRadialGradient(0, -3, 3, 0, -3, 58);
+      halo.addColorStop(0, tl.halo);
+      halo.addColorStop(0.6, "rgba(255, 155, 195, 0.1)");
+      halo.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, -3, 58, 0, Math.PI * 2);
+      ctx.fill();
+
+      const gradTrasero = ctx.createLinearGradient(0, -24, 0, 15);
+      gradTrasero.addColorStop(0, tl.cMedio);
+      gradTrasero.addColorStop(1, tl.cOscuro);
+      ctx.fillStyle = gradTrasero;
+
+      ctx.beginPath();
+      ctx.moveTo(-4, 15);
+      ctx.bezierCurveTo(-21, 13, -25, -6, -17, -23);
+      ctx.bezierCurveTo(-9, -15, -5, -3, -4, 15);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(4, 15);
+      ctx.bezierCurveTo(21, 13, 25, -6, 17, -23);
+      ctx.bezierCurveTo(9, -15, 5, -3, 4, 15);
+      ctx.fill();
+
+      const gradLateral = ctx.createLinearGradient(-18, -20, 4, 16);
+      gradLateral.addColorStop(0, tl.cClaro);
+      gradLateral.addColorStop(0.65, tl.cMedio);
+      gradLateral.addColorStop(1, tl.cOscuro);
+      ctx.fillStyle = gradLateral;
+
+      ctx.beginPath();
+      ctx.moveTo(0, 16);
+      ctx.bezierCurveTo(-19, 14, -21, -5, -12.5, -20);
+      ctx.bezierCurveTo(-4.5, -11.5, -1, 0, 0, 16);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 16);
+      ctx.bezierCurveTo(19, 14, 21, -5, 12.5, -20);
+      ctx.bezierCurveTo(4.5, -11.5, 1, 0, 0, 16);
+      ctx.fill();
+
+      const gradCentro = ctx.createLinearGradient(0, -24, 0, 17);
+      gradCentro.addColorStop(0, tl.centroLuz);
+      gradCentro.addColorStop(0.32, tl.cClaro);
+      gradCentro.addColorStop(0.75, tl.cMedio);
+      gradCentro.addColorStop(1, tl.cOscuro);
+      ctx.fillStyle = gradCentro;
+
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.bezierCurveTo(-13, -10, -13, 12, 0, 17);
+      ctx.bezierCurveTo(13, 12, 13, -10, 0, -24);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 245, 250, 0.25)";
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(0, 13);
+      ctx.quadraticCurveTo(-4.5, -2, -6.5, -14);
+      ctx.moveTo(0, 13);
+      ctx.quadraticCurveTo(4.5, -2, 6.5, -14);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(-4, -9, 3, 7.5, -0.24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function animar(tiempo = 0) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const transcurrido = (tiempo - tiempoInicioEscena) / 1000;
+      const factorBase = Math.min(1, transcurrido / 0.9);
+      const easeBase = 1 - Math.pow(1 - factorBase, 3);
+
+      dibujarFondoYBrillo(tiempo, easeBase);
+      dibujarPasto(pastoFondo, tiempo, easeBase);
+      dibujarRacimoVerde(tiempo, easeBase);
+
+      for (const capaOrden of [0, 1]) {
+        for (const tl of tallosTulipanes) {
+          if (tl.capa !== capaOrden) continue;
+          const pFlor = Math.max(0, Math.min(1, (transcurrido - tl.retrasoEntrada) / 0.85));
+          const easeFlor = 1 - Math.pow(1 - pFlor, 3);
+
+          if (pFlor >= 0.98 && !tl.chispasBienvenidaEnviadas) {
+            tl.chispasBienvenidaEnviadas = true;
+            tl.rebote = 0.72;
+            sonidoFlorDespierta(tl.indiceFlor);
+            lanzarPetalosToque(tl.x, tl.y, 8, 3.2);
+          }
+
+          if (tl.rebote > 0) {
+            tl.rebote = Math.max(0, tl.rebote - 0.045);
+          }
+          dibujarTalloYFlor(tl, tiempo, easeFlor);
+        }
+      }
+
+      dibujarPasto(pastoFrente, tiempo, easeBase);
+
+      for (let i = rastroLuz.length - 1; i >= 0; i--) {
+        const rl = rastroLuz[i];
+        rl.y -= 0.35;
+        rl.vida -= 0.032;
+        if (rl.vida <= 0) {
+          rastroLuz.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rl.vida);
+        ctx.fillStyle = rl.color;
+        ctx.beginPath();
+        ctx.arc(rl.x, rl.y, rl.r * rl.vida, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (let i = destellos.length - 1; i >= 0; i--) {
+        const d = destellos[i];
+        d.radio += 3.4;
+        d.alfa -= 0.028;
+        if (d.alfa <= 0) {
+          destellos.splice(i, 1);
+          continue;
+        }
+        const grad = ctx.createRadialGradient(d.x, d.y, 2, d.x, d.y, d.radio);
+        grad.addColorStop(0, `rgba(255, 240, 248, ${d.alfa})`);
+        grad.addColorStop(0.5, `rgba(255, 180, 210, ${d.alfa * 0.55})`);
+        grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.radio, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = petalosToque.length - 1; i >= 0; i--) {
+        const pt = petalosToque[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.055;
+        pt.ang += pt.vAng;
+        pt.vida -= 0.013;
+        if (pt.vida <= 0) {
+          petalosToque.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.vida);
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.ang);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.tam * 1.35, pt.tam * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(animar);
+    }
+    requestAnimationFrame(animar);
+
+    btnMagia.addEventListener("click", (e) => {
+      e.stopPropagation();
+      obtenerAudioCtx();
+      if (musicaActiva && cancion.paused) cancion.play().catch(() => {});
+      dispararMagiaGeneral();
+    });
+  </script>
+</body>
+</html>
